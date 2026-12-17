@@ -246,8 +246,8 @@ body.lock{overflow:hidden}
 <div id="lg">
   <div id="lgf" class="lbox"><div class="lin">
     <div class="lglogo"><img id="lglogo" alt="Logo Mars Farm" referrerpolicy="no-referrer"><span id="lglogoFb" class="disp font-bold text-2xl text-ink" hidden>MF</span></div>
-    <h2 class="disp">E-Commerce Web App</h2>
-    <p class="sub2">Pengelolaan Penjualan Online Mars Farm Coffee Shop</p>
+    <h2 class="disp">Mars Farm E-Commerce Web App</h2>
+    <p class="sub2">Masuk untuk mengelola penjualan online dan TikTok Shop</p>
     <form id="lform" novalidate>
       <div class="lbl"><label for="lu">Username</label><input id="lu" name="username" class="linp" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Masukkan username"></div>
       <div class="lbl"><label for="lp">Password</label><div class="pw"><input id="lp" name="password" class="linp" type="password" autocomplete="current-password" placeholder="Masukkan password"><button type="button" id="pwt" aria-label="Tampilkan password"></button></div></div>
@@ -377,16 +377,25 @@ const tkItems=rows=>{const ids=new Set(rows.map(r=>r.Trx_ID));return DB.Rincian_
 const MODS={
 dash:{label:'Dashboard',nc:4,def:()=>({bulan:String(latest())}),
   filters:()=>[{t:'month'}],
-  cols:[{k:'Tanggal',l:'Tanggal'},{k:'Sumber',l:'Sumber'},{k:'Ref',l:'Referensi'},{k:'Kotor',l:'Omset kotor',r:1,f:MONEY},{k:'Bersih',l:'Bersih',r:1,f:MONEY}],
-  build:(s,f)=>{const b=+f.bulan;return[...DB.Transaksi.filter(r=>dkey(r.Tanggal)==b).map(r=>({Tanggal:r.Tanggal,Sumber:r.Platform,Ref:r.No_Resi_Order,Kotor:r.Total_Omset_Kotor,Bersih:r.Total_Omset_Bersih,_d:pd(r.Tanggal)})),...DB.Pesanan_Tiktokshop.filter(r=>dkey(r.Tanggal)==b).map(r=>({Tanggal:r.Tanggal,Sumber:'TikTok Shop',Ref:r['Order ID'],Kotor:r['Harga Penyesuaian'],Bersih:r['Harga Penyesuaian'],_d:pd(r.Tanggal)}))].sort((a,c)=>c._d-a._d)},
-  cards:(rows,s,f)=>{const b=+f.bulan,pb=b%100==1?b-89:b-1;const T=k=>DB.Transaksi.filter(r=>dkey(r.Tanggal)==k);const K=k=>DB.Pesanan_Tiktokshop.filter(r=>dkey(r.Tanggal)==k);
-    const dl=(c,p)=>p?(c-p)/Math.abs(p)*100:null;const a=sum(T(b),r=>r.Total_Omset_Kotor),a0=sum(T(pb),r=>r.Total_Omset_Kotor),n=sum(T(b),r=>r.Total_Omset_Bersih),n0=sum(T(pb),r=>r.Total_Omset_Bersih),o=T(b).length,o0=T(pb).length,t=sum(K(b),r=>r['Harga Penyesuaian']),t0=sum(K(pb),r=>r['Harga Penyesuaian']);
-    return[['Omset kotor online',rp(a),dl(a,a0)],['Omset bersih online',rp(n),dl(n,n0)],['Pesanan online',o,dl(o,o0)],['Pendapatan TikTok Shop',rp(t),dl(t,t0)]]},
-  charts:(rows,s,f)=>{const st=stackByPlatform(DB.Transaksi),b=+f.bulan;const mt=DB.Transaksi.filter(r=>dkey(r.Tanggal)==b);const days=[...new Set(mt.map(r=>pd(r.Tanggal).getDate()))].sort((x,y)=>x-y);
-    const tk=monthsAll();return[{t:'bar',st:1,title:'Omset kotor online per bulan',labels:st.labels,sets:st.sets},
-    {t:'doughnut',title:'Porsi platform bulan terpilih',labels:P3,sets:[{label:'Omset',data:P3.map(p=>sum(mt.filter(r=>r.Platform===p),r=>r.Total_Omset_Kotor))}]},
-    {t:'line',title:'Omset harian online bulan terpilih',labels:days,sets:[{label:'Omset',data:days.map(d=>sum(mt.filter(r=>pd(r.Tanggal).getDate()===d),r=>r.Total_Omset_Kotor))}]},
-    {t:'bar',title:'Pendapatan TikTok Shop per bulan',labels:tk.map(mlabel),sets:[{label:'Pendapatan',data:tk.map(k=>sum(DB.Pesanan_Tiktokshop.filter(r=>dkey(r.Tanggal)==k),r=>r['Harga Penyesuaian']))}]}]}},
+  cols:[{k:'Platform',l:'Platform',f:v=>pf(v)},{k:'Kotor',l:'Omset Kotor',r:1,f:MONEY},{k:'Bersih',l:'Omset Bersih',r:1,f:MONEY},{k:'Persen',l:'Persentase Keuntungan',r:1,f:v=>v==null?'<span class="opacity-50">-</span>':v.toFixed(1).replace('.',',')+'%'}],
+  /* sumber data sama dengan tab Report (repAll): online + TikTok Shop. Baris = satu platform pada bulan terpilih */
+  build:(s,f)=>{const b=+f.bulan,all=repAll(),cur=all.filter(r=>r._k===b),pls=[...PLAT4,...new Set(cur.map(r=>r.Platform).filter(p=>!PLAT4.includes(p)))];
+    const out=pls.map(p=>{const r=cur.find(x=>x.Platform===p)||{},k=r.Total_Omset_Kotor||0,n=r.Total_Omset_Bersih||0;
+      return{Platform:p,Kotor:k,Bersih:n,Persen:k?n/k*100:null,_k:b,Total_Omset_Kotor:k,Total_Komisi:r.Total_Komisi||0,Total_Omset_Bersih:n,Total_Pesanan:r.Total_Pesanan||0,Total_Item:r.Total_Item||0}});
+    out._all=all;return out},
+  /* kartu: identik dengan tab Report (periode = satu bulan) */
+  cards:(rows,s,f)=>MODS.rep.cards(rows.filter(r=>r.Total_Pesanan||r.Total_Omset_Kotor),s,{}),
+  charts:(rows,s,f)=>{const all=rows._all||repAll(),b=+f.bulan,ml=b?' · '+mlabel(b):'',ks=[...new Set(all.map(r=>r._k))].sort((x,y)=>x-y);
+    const per=key=>PLAT4.map(p=>({label:p,data:ks.map(k=>sum(all.filter(r=>r.Platform===p&&r._k===k),r=>r[key]))}));
+    const H=new Map(DB.Transaksi.map(t=>[t.ID_Transaksi,t])),HT=new Map(DB.Pesanan_Tiktokshop.map(t=>[t.Trx_ID,t])),pm=new Map();
+    const add=(n,i,q)=>{n=String(n||'').trim()||'(tanpa nama)';const o=pm.get(n)||{n,q:[0,0]};o.q[i]+=q;pm.set(n,o)};
+    DB.Detil_Transaksi.forEach(r=>{if(dkey((H.get(r.ID_Transaksi)||{}).Tanggal||r.Tanggal)===b)add(r.Produk||nameOf(r.ID_Produk||r.ID_Menu),0,num(r.Jumlah))});
+    DB.Rincian_Tiktokshop.forEach(r=>{if(dkey((HT.get(r['Order ID'])||{}).Tanggal||r.Tanggal)===b)add(r['Product Name_'],1,num(r.Quantity))});
+    const top=[...pm.values()].sort((x,y)=>(y.q[0]+y.q[1])-(x.q[0]+x.q[1])).slice(0,10);
+    return[{t:'bar',st:1,title:'Omset kotor per bulan (online + TikTok Shop)',labels:ks.map(mlabel),sets:per('Total_Omset_Kotor')},
+      {t:'bar',vary:1,title:'Perbandingan omset bersih per platform'+ml,labels:PLAT4,sets:[{label:'Omset bersih',data:PLAT4.map(p=>(rows.find(r=>r.Platform===p)||{}).Bersih||0)}]},
+      {t:'bar',h:1,st:1,q:1,title:'10 produk teratas (qty), online vs TikTok Shop'+ml,labels:top.map(x=>x.n),sets:[{label:'Online',data:top.map(x=>x.q[0])},{label:'TikTok Shop',data:top.map(x=>x.q[1])}]},
+      {t:'bar',st:1,title:'Omset bersih per bulan (semua platform)',labels:ks.map(mlabel),sets:per('Total_Omset_Bersih')}]}},
 
 master:{label:'Master Produk',sheet:'Menu',key:'ID_Menu',prefix:'IDMF_',noun:'produk',
   rows:()=>DB.Menu,filters:()=>[{t:'q'},{t:'sel',k:'Kategori',l:'Kategori',o:()=>uniq(DB.Menu.map(r=>r.Kategori))},{t:'sel',k:'Outlet',l:'Outlet',o:()=>uniq(DB.Menu.map(r=>r.Outlet))}],
@@ -804,7 +813,7 @@ table.dt{width:100%;border-collapse:collapse;font-size:10.5px}.dt thead{display:
 <table class="dt"><thead><tr><th>Bulan</th><th>Platform</th><th class="r">Pesanan</th><th class="r">Item</th><th class="r">Omset bersih</th></tr></thead><tbody>${body}<tr class="tt"><td colspan="2">Total</td><td class="r">${T.n}</td><td class="r">${T.i}</td><td class="r">${rp(T.b)}</td></tr></tbody></table>
 <p style="font-size:9px;opacity:.6;margin:8px 0 0">Dicetak pada ${esc(tgl)}</p>
 </td></tr></tbody><tfoot><tr><td><div></div></td></tr></tfoot></table>
-<div class="ft"><span>E-Commerce Web App | Developed By Tiar Gustirawan - Mars Media | @2026</span></div>
+<div class="ft"><span>Mars Farm E-Commerce Web App | Developed By Tiar Gustirawan - Mars Media | @2026</span></div>
 <script>addEventListener('load',function(){(document.fonts?document.fonts.ready:Promise.resolve()).then(function(){setTimeout(function(){print()},400)})})<\/script></body></html>`;
   const w=window.open('','_blank');if(!w){toast('Pop-up diblokir. Izinkan pop-up untuk situs ini lalu coba lagi.',1);return}
   w.document.open();w.document.write(html);w.document.close()}
@@ -852,11 +861,12 @@ function mkChart(i,sp){$('#t'+i).textContent=sp.title;const dn=sp.t==='doughnut'
   const fmt=v=>sp.pct?v+'%':money?rp(v):v.toLocaleString('id-ID');
   const tick={color:'#64807f',font:{family:'Figtree',size:11}};
   const val={beginAtZero:true,stacked:!!sp.st,border:{display:false,dash:[4,4]},grid:{color:'#0b3b3a14'},ticks:{...tick,maxTicksLimit:6,callback:v=>sp.pct?v+'%':sp.q?v:ab(v)}};
-  const cat={stacked:!!sp.st,border:{display:false},grid:{display:false},ticks:{...tick,callback(v){const l=String(this.getLabelForValue(v));return l.length>20?l.slice(0,19)+'…':l}}};
+  const cat={stacked:!!sp.st,border:{display:false},grid:{display:false},ticks:{...tick,autoSkip:!sp.h,callback(v){const l=String(this.getLabelForValue(v));return l.length>20?l.slice(0,19)+'…':l}}};
   const sets=sp.sets.map((d,j)=>{const col=CC[j%8],base={label:d.label,data:d.data};
     if(dn)return{...base,backgroundColor:sp.labels.map((_,k)=>CC[k%8]),borderWidth:0,borderRadius:8,spacing:3,hoverOffset:8};
+    if(sp.vary)return{...base,backgroundColor:sp.labels.map((_,k)=>CC[k%8]),borderRadius:8,borderSkipped:false,maxBarThickness:48,borderWidth:0};
     if(ln)return{...base,borderColor:col,borderWidth:3,tension:.4,cubicInterpolationMode:'monotone',fill:!multi,backgroundColor:c=>grad(c,col+'55',col+'00'),pointRadius:0,pointHoverRadius:6,pointHoverBackgroundColor:'#fff',pointHoverBorderColor:col,pointHoverBorderWidth:3};
-    return{...base,backgroundColor:sp.st?col:c=>grad(c,col,col+'66',sp.h),borderRadius:8,borderSkipped:false,maxBarThickness:sp.h?18:36,borderColor:'#fff',borderWidth:sp.st?{top:2}:0}});
+    return{...base,backgroundColor:sp.st?col:c=>grad(c,col,col+'66',sp.h),borderRadius:sp.st&&sp.h?4:8,borderSkipped:false,maxBarThickness:sp.h?18:36,borderColor:'#fff',borderWidth:sp.st&&!sp.h?{top:2}:0}});
   charts.push(new Chart($('#c'+i),{type:sp.t,data:{labels:sp.labels,datasets:sets},plugins:[centerText],
   options:{...(noAnim?{animation:false}:{}),responsive:true,maintainAspectRatio:false,indexAxis:sp.h?'y':'x',...(dn?{cutout:'72%',layout:{padding:6}}:{interaction:{mode:'index',axis:sp.h?'y':'x',intersect:false}}),
     plugins:{centerText:{on:dn,money},legend:{display:dn||multi,position:dn?'bottom':'top',align:dn?'center':'end',labels:{usePointStyle:true,pointStyle:'circle',boxWidth:8,boxHeight:8,padding:14,color:'#3d5c5b'}},
@@ -868,8 +878,8 @@ function pager(total,pages){const c=S.page,nums=[...new Set([1,c-1,c,c+1,pages])
   const b=(p,l,cls='',off=false,al='')=>`<button class="pg ${cls}" data-act="pg" data-p="${p}" ${off?'disabled':''} ${al?`aria-label="${al}"`:''}>${l}</button>`;
   return`<div class="flex flex-wrap items-center justify-between gap-2 text-xs"><div class="flex items-center gap-2"><select id="psize" class="inp" aria-label="Baris per halaman">${[10,25,50,100].map(n=>`<option value="${n}" ${n===SIZE?'selected':''}>${n} baris</option>`).join('')}</select><span class="opacity-60">${total?(c-1)*SIZE+1:0}–${Math.min(c*SIZE,total)} dari ${total} data</span></div>
   ${pages>1?`<nav class="flex items-center gap-1" aria-label="Halaman">${b(c-1,'‹','',c===1,'Sebelumnya')}${nums.map((p,i)=>(i&&p-nums[i-1]>1?'<span class="px-1">…</span>':'')+b(p,p,p===c?'on':'')).join('')}${b(c+1,'›','',c===pages,'Berikutnya')}</nav>`:''}</div>`}
-function table(m,rows){const pages=Math.max(1,Math.ceil(rows.length/SIZE));S.page=Math.min(Math.max(1,S.page),pages);const start=(S.page-1)*SIZE;if(m.tbl){$('#tbl').innerHTML=m.tbl(rows,start);$('#more').innerHTML=pager(rows.length,pages);return}const act=i=>`${m.detail?ib('','eye','Rincian',`data-act="det" data-i="${i}"`):''}${m.fields?ib('edit','edit','Edit',`data-act="edit" data-i="${i}"`)+ib('del','trash','Hapus',`data-act="del" data-i="${i}"`):''}`;
-  $('#tbl').innerHTML=`<thead><tr class="text-left bg-aqua/25">${m.cols.map(c=>`<th class="px-3 py-2 whitespace-nowrap ${c.r?'text-right':''}">${c.l}</th>`).join('')}<th></th></tr></thead><tbody>${rows.slice(start,start+SIZE).map((r,i)=>`<tr class="hover:bg-sun/25">${m.cols.map(c=>`<td data-label="${esc(c.l)}" class="px-3 py-2 whitespace-nowrap ${c.r?'text-right tabular-nums':''}">${c.f?c.f(r[c.k],r):esc(r[c.k])}</td>`).join('')}<td class="act px-3 py-2 text-right whitespace-nowrap">${act(start+i)}</td></tr>`).join('')||'<tr><td colspan="99" class="p-8 text-center opacity-60">Belum ada data untuk filter ini.</td></tr>'}</tbody>`;
+function table(m,rows){const pages=Math.max(1,Math.ceil(rows.length/SIZE));S.page=Math.min(Math.max(1,S.page),pages);const start=(S.page-1)*SIZE;if(m.tbl){$('#tbl').innerHTML=m.tbl(rows,start);$('#more').innerHTML=pager(rows.length,pages);return}const hasA=!!(m.detail||m.fields),act=i=>`${m.detail?ib('','eye','Rincian',`data-act="det" data-i="${i}"`):''}${m.fields?ib('edit','edit','Edit',`data-act="edit" data-i="${i}"`)+ib('del','trash','Hapus',`data-act="del" data-i="${i}"`):''}`;
+  $('#tbl').innerHTML=`<thead><tr class="text-left bg-aqua/25">${m.cols.map(c=>`<th class="px-3 py-2 whitespace-nowrap ${c.r?'text-right':''}">${c.l}</th>`).join('')}${hasA?'<th></th>':''}</tr></thead><tbody>${rows.slice(start,start+SIZE).map((r,i)=>`<tr class="hover:bg-sun/25">${m.cols.map(c=>`<td data-label="${esc(c.l)}" class="px-3 py-2 whitespace-nowrap ${c.r?'text-right tabular-nums':''}">${c.f?c.f(r[c.k],r):esc(r[c.k])}</td>`).join('')}${hasA?`<td class="act px-3 py-2 text-right whitespace-nowrap">${act(start+i)}</td>`:''}</tr>`).join('')||'<tr><td colspan="99" class="p-8 text-center opacity-60">Belum ada data untuk filter ini.</td></tr>'}</tbody>`;
   $('#more').innerHTML=pager(rows.length,pages)}
 
 /* ====== DRAWER / FORM ====== */
